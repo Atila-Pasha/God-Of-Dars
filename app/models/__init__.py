@@ -14,7 +14,7 @@ from app.models.defense import Defense
 from app.models.group import Group
 from app.models.group_question import GroupQuestion
 from app.models.knight import Knight, UserKnight
-from app.models.konkur_countdown import KonkurCountdownDelivery
+from app.models.konkur_countdown import KonkurCountdownChannel, KonkurCountdownDelivery
 from app.models.mine import Mine
 from app.models.notification import Notification
 from app.models.question import Question
@@ -57,6 +57,7 @@ __all__ = [
     "Mine",
     "Knight",
     "UserKnight",
+    "KonkurCountdownChannel",
     "KonkurCountdownDelivery",
     "Notification",
     "Question",

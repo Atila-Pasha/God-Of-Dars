@@ -5,6 +5,7 @@ from aiogram.utils.formatting import Bold, CustomEmoji, HashTag, Text, TextLink
 from app.core.config import settings
 
 CHANNEL = "@GodOfDars"
+PRIMARY_CHANNEL_ID = -1004453235612
 DIVIDER = "─────────────────────────"
 
 

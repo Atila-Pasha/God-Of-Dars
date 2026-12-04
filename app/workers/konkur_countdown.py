@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from aiogram import Bot
+from aiogram.enums import ChatMemberStatus
 from aiogram.exceptions import (
     TelegramAPIError,
     TelegramBadRequest,
@@ -14,7 +15,7 @@ from aiogram.exceptions import (
     TelegramRetryAfter,
 )
 from aiogram.types import LinkPreviewOptions
-from sqlalchemy import select
+from sqlalchemy import literal, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,17 +23,19 @@ from app.bot.custom_emojis import (
     reset_persist_group_message,
     set_persist_group_message,
 )
-from app.bot.konkur_countdown import CHANNEL, countdown_message
+from app.bot.konkur_countdown import CHANNEL, PRIMARY_CHANNEL_ID, countdown_message
 from app.core.config import settings
 from app.db.session import AsyncSessionLocal
 from app.models.group import Group
 from app.models.konkur_countdown import KonkurCountdownDelivery as Delivery
 from app.repositories.group import GroupRepository
+from app.workers.konkur_channels import discover_countdown_channels
 
 logger = logging.getLogger(__name__)
 TEHRAN = ZoneInfo("Asia/Tehran")
 POST_TIMES = {True: time(10), False: time(14)}
 POLL_SECONDS = 15
+CHANNEL_PREFIX = "channel:"
 INACCESSIBLE_GROUP_ERRORS = {
     "bad request: chat not found",
     "bad request: channel direct messages topic must be specified",
@@ -71,10 +74,40 @@ async def _enqueue(
         )
 
 
-async def _enqueue_post(now: datetime, *, channel: bool) -> None:
+async def _enqueue_post(bot: Bot, now: datetime, *, channel: bool) -> bool:
+    if channel:
+        channel_ids, complete = await discover_countdown_channels(bot)
+        destinations = [f"{CHANNEL_PREFIX}{chat_id}" for chat_id in sorted(channel_ids)]
+    else:
+        complete = True
+
     async with AsyncSessionLocal() as session, session.begin():
         if channel:
-            destinations = [CHANNEL]
+            # The original channel was keyed by its username. Carry today's
+            # delivery forward under its stable ID before enqueueing any posts.
+            await session.execute(
+                insert(Delivery)
+                .from_select(
+                    [
+                        "post_date",
+                        "destination",
+                        "next_attempt_at",
+                        "message_id",
+                        "last_error",
+                    ],
+                    select(
+                        Delivery.post_date,
+                        literal(f"{CHANNEL_PREFIX}{PRIMARY_CHANNEL_ID}"),
+                        Delivery.next_attempt_at,
+                        Delivery.message_id,
+                        Delivery.last_error,
+                    ).where(
+                        Delivery.post_date == now.astimezone(TEHRAN).date(),
+                        Delivery.destination == CHANNEL,
+                    ),
+                )
+                .on_conflict_do_nothing()
+            )
         else:
             group_ids = await session.scalars(
                 select(Group.telegram_chat_id)
@@ -85,9 +118,10 @@ async def _enqueue_post(now: datetime, *, channel: bool) -> None:
         await _enqueue(session, now, destinations)
     logger.info(
         "Konkur countdown %s scheduled for %s destination(s)",
-        "channel" if channel else "groups",
+        "channels" if channel else "groups",
         len(destinations),
     )
+    return complete
 
 
 async def _deliver(bot: Bot, post_date: date, destination: str) -> None:
@@ -104,11 +138,11 @@ async def _deliver(bot: Bot, post_date: date, destination: str) -> None:
         if delivery is None:
             return
 
-        channel = destination == CHANNEL
-        chat_id = CHANNEL if channel else int(destination)
+        channel = destination.startswith(CHANNEL_PREFIX)
+        chat_id = int(destination.removeprefix(CHANNEL_PREFIX))
         groups = GroupRepository()
         group = (
-            await groups.get_by_telegram_chat_id(session, int(destination))
+            await groups.get_by_telegram_chat_id(session, chat_id)
             if not channel
             else None
         )
@@ -120,6 +154,17 @@ async def _deliver(bot: Bot, post_date: date, destination: str) -> None:
         now = datetime.now(UTC)
         persistence = set_persist_group_message()
         try:
+            if channel:
+                member = await bot.get_chat_member(chat_id, bot.id)
+                if member.status != ChatMemberStatus.CREATOR and not (
+                    member.status == ChatMemberStatus.ADMINISTRATOR
+                    and member.can_post_messages
+                ):
+                    delivery.last_error = "Bot cannot publish in this channel"
+                    logger.info(
+                        "Konkur countdown to %s: %s", destination, delivery.last_error
+                    )
+                    return
             message = await bot.send_message(
                 chat_id=chat_id,
                 link_preview_options=LinkPreviewOptions(is_disabled=True),
@@ -168,7 +213,11 @@ async def _deliver(bot: Bot, post_date: date, destination: str) -> None:
                     emoji_count,
                 )
             if channel:
-                logger.info("Konkur countdown channel message %s", message.message_id)
+                logger.info(
+                    "Konkur countdown channel %s message %s",
+                    chat_id,
+                    message.message_id,
+                )
         finally:
             reset_persist_group_message(persistence)
 
@@ -186,6 +235,7 @@ async def _deliver_due(bot: Bot, now: datetime) -> None:
                 select(Delivery.destination)
                 .where(
                     Delivery.post_date == post_date,
+                    Delivery.destination != CHANNEL,
                     Delivery.next_attempt_at <= now,
                 )
                 .order_by(Delivery.destination.desc())
@@ -213,8 +263,9 @@ async def run_konkur_countdown(bot: Bot, first_post_date: date) -> None:
                 scheduled.clear()
             due = due_posts(now, first_post_date)
             for channel in due:
-                if channel not in scheduled:
-                    await _enqueue_post(now, channel=channel)
+                if channel not in scheduled and await _enqueue_post(
+                    bot, now, channel=channel
+                ):
                     scheduled.add(channel)
             if due:
                 await _deliver_due(bot, now)

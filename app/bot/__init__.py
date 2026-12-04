@@ -7,6 +7,7 @@ from app.bot.handlers.buffet import router as buffet_router
 from app.bot.handlers.car_game import handle_widget_query as handle_car_widget_query
 from app.bot.handlers.car_game import router as car_game_router
 from app.bot.handlers.chance import router as chance_router
+from app.bot.handlers.channel_membership import router as channel_membership_router
 from app.bot.handlers.chess_game import handle_widget_query as handle_chess_widget_query
 from app.bot.handlers.chess_game import router as chess_game_router
 from app.bot.handlers.daily import router as daily_router
@@ -62,6 +63,7 @@ def create_dispatcher() -> Dispatcher:
     # text handlers used by active FSM flows such as question answers.
     dispatcher.include_router(quick_router)
     dispatcher.include_router(group_membership_router)
+    dispatcher.include_router(channel_membership_router)
     dispatcher.include_router(car_game_router)
     dispatcher.include_router(chess_game_router)
     dispatcher.include_router(tic_tac_toe_router)
