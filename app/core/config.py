@@ -1,6 +1,7 @@
+from datetime import date, datetime
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import AwareDatetime, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -53,6 +54,17 @@ class Settings(BaseSettings):
     DAILY_QUEST_TIMEZONE: str = "UTC"
     LEADERBOARD_TIMEZONE: str = "Asia/Tehran"
     LEADERBOARD_CACHE_TTL_SECONDS: int = Field(default=3600, ge=1)
+    KONKUR_COUNTDOWN_FIRST_POST_DATE: date | None = None
+    KONKUR_COUNTDOWN_ESTIMATED: bool = True
+    KONKUR_MATH_HUMANITIES_AT: AwareDatetime = datetime.fromisoformat(
+        "2027-07-02T07:30:00+03:30"
+    )
+    KONKUR_ART_LANGUAGES_AT: AwareDatetime = datetime.fromisoformat(
+        "2027-07-01T15:00:00+03:30"
+    )
+    KONKUR_SCIENCE_AT: AwareDatetime = datetime.fromisoformat(
+        "2027-07-01T07:30:00+03:30"
+    )
 
     @field_validator("DATABASE_URL", mode="before")
     @classmethod

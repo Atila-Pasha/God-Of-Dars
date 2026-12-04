@@ -10,6 +10,7 @@ from app.bot.handlers.chance import router as chance_router
 from app.bot.handlers.chess_game import handle_widget_query as handle_chess_widget_query
 from app.bot.handlers.chess_game import router as chess_game_router
 from app.bot.handlers.daily import router as daily_router
+from app.bot.handlers.group_membership import router as group_membership_router
 from app.bot.handlers.leaderboard import router as leaderboard_router
 from app.bot.handlers.library import router as library_router
 from app.bot.handlers.mine import router as mine_router
@@ -54,13 +55,13 @@ def create_dispatcher() -> Dispatcher:
     dispatcher.message.outer_middleware(group_middleware)
     dispatcher.callback_query.outer_middleware(group_middleware)
     dispatcher.chat_member.outer_middleware(group_middleware)
-    dispatcher.my_chat_member.outer_middleware(group_middleware)
     dispatcher.message.outer_middleware(subscription_middleware)
     dispatcher.callback_query.outer_middleware(subscription_middleware)
     dispatcher.message.outer_middleware(NavigationStateMiddleware())
     # Explicit leaderboard commands and group phrases must win over generic
     # text handlers used by active FSM flows such as question answers.
     dispatcher.include_router(quick_router)
+    dispatcher.include_router(group_membership_router)
     dispatcher.include_router(car_game_router)
     dispatcher.include_router(chess_game_router)
     dispatcher.include_router(tic_tac_toe_router)

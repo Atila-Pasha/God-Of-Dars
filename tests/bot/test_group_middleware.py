@@ -101,6 +101,7 @@ def test_group_callback_replies_to_original_user_command() -> None:
 
 def test_group_policy_runs_before_subscription_middleware() -> None:
     dispatcher = create_dispatcher()
+    assert "my_chat_member" in dispatcher.resolve_used_update_types()
 
     middlewares = list(dispatcher.message.outer_middleware)
     assert isinstance(middlewares[0], GroupAccessMiddleware)
