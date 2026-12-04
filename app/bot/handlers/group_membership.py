@@ -10,7 +10,9 @@ from app.repositories.group import GroupRepository
 router = Router(name="group_membership")
 
 
-@router.my_chat_member(F.chat.type.in_({ChatType.GROUP, ChatType.SUPERGROUP}))
+@router.my_chat_member(
+    F.chat.type.in_({ChatType.GROUP, ChatType.SUPERGROUP}), ~F.chat.is_direct_messages
+)
 async def track_bot_membership(event: ChatMemberUpdated, session: AsyncSession) -> None:
     member = event.new_chat_member
     active = member.status not in {ChatMemberStatus.LEFT, ChatMemberStatus.KICKED}

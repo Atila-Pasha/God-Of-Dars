@@ -184,7 +184,7 @@ class GroupAccessMiddleware(BaseMiddleware):
         await self._register_chat(message.chat, session)
 
     async def _register_chat(self, chat: Chat, session: AsyncSession | None) -> None:
-        if session is None:
+        if session is None or chat.is_direct_messages:
             return
         now = monotonic()
         if self._is_cached(self._registered_groups, chat.id, now):

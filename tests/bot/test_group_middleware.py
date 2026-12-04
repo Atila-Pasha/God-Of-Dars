@@ -2,6 +2,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from aiogram.types import Chat
 
 from app.bot import create_dispatcher
 from app.bot.handlers.quick import SLOGANS
@@ -106,6 +107,17 @@ def test_group_policy_runs_before_subscription_middleware() -> None:
     middlewares = list(dispatcher.message.outer_middleware)
     assert isinstance(middlewares[0], GroupAccessMiddleware)
     assert isinstance(middlewares[1], SubscriptionMiddleware)
+
+
+@pytest.mark.asyncio
+async def test_channel_direct_messages_are_not_registered_as_groups() -> None:
+    group_service = SimpleNamespace(register_chat=AsyncMock())
+    middleware = GroupAccessMiddleware(group_service=group_service)
+    inbox = Chat(id=-100123, type="supergroup", is_direct_messages=True)
+
+    await middleware._register_chat(inbox, SimpleNamespace())
+
+    group_service.register_chat.assert_not_awaited()
 
 
 @pytest.mark.asyncio

@@ -33,6 +33,11 @@ logger = logging.getLogger(__name__)
 TEHRAN = ZoneInfo("Asia/Tehran")
 POST_TIMES = {True: time(10), False: time(14)}
 POLL_SECONDS = 15
+INACCESSIBLE_GROUP_ERRORS = {
+    "bad request: chat not found",
+    "bad request: channel direct messages topic must be specified",
+    "forbidden: the group chat was deleted",
+}
 
 
 def due_posts(now: datetime, first_post_date: date) -> tuple[bool, ...]:
@@ -133,10 +138,15 @@ async def _deliver(bot: Bot, post_date: date, destination: str) -> None:
             delivery.last_error = f"Group migrated to {exc.migrate_to_chat_id}"
         except (TelegramBadRequest, TelegramForbiddenError) as exc:
             delivery.last_error = exc.message
-            if group is not None and isinstance(exc, TelegramForbiddenError):
-                reason = exc.message.lower()
-                if "kicked" in reason or "not a member" in reason:
-                    group.is_active = False
+            reason = exc.message.lower()
+            if group is not None and (
+                reason in INACCESSIBLE_GROUP_ERRORS
+                or (
+                    isinstance(exc, TelegramForbiddenError)
+                    and ("kicked" in reason or "not a member" in reason)
+                )
+            ):
+                group.is_active = False
         except TelegramRetryAfter as exc:
             delivery.last_error = exc.message
             delivery.next_attempt_at = datetime.now(UTC) + timedelta(
