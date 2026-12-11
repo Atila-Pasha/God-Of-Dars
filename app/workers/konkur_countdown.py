@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from calendar import SATURDAY
+from calendar import FRIDAY
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -46,7 +46,7 @@ INACCESSIBLE_GROUP_ERRORS = {
 
 def due_posts(now: datetime, first_post_date: date) -> tuple[bool, ...]:
     local = now.astimezone(TEHRAN)
-    if local.date() < first_post_date or local.weekday() != SATURDAY:
+    if local.date() < first_post_date or local.weekday() != FRIDAY:
         return ()
     return tuple(
         channel

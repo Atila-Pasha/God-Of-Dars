@@ -4,10 +4,10 @@ from app.bot.konkur_countdown import countdown_message
 from app.workers.konkur_countdown import due_posts
 
 
-def test_saturday_slots_use_tehran_time_and_repeat_after_one_week() -> None:
-    first_post_date = date(2026, 12, 4)
-    channel_time = datetime(2026, 12, 5, 6, 30, tzinfo=UTC)
-    group_time = datetime(2026, 12, 5, 10, 30, tzinfo=UTC)
+def test_friday_slots_use_tehran_time_and_repeat_after_one_week() -> None:
+    first_post_date = date(2026, 12, 10)
+    channel_time = datetime(2026, 12, 11, 6, 30, tzinfo=UTC)
+    group_time = datetime(2026, 12, 11, 10, 30, tzinfo=UTC)
     minute = timedelta(minutes=1)
 
     assert due_posts(channel_time - minute, first_post_date) == ()
@@ -20,11 +20,12 @@ def test_saturday_slots_use_tehran_time_and_repeat_after_one_week() -> None:
 
 
 def test_first_post_date_does_not_bypass_the_weekly_schedule() -> None:
-    saturday = date(2026, 12, 5)
-    assert due_posts(datetime(2026, 12, 4, 10, 30, tzinfo=UTC), date(2026, 12, 4)) == ()
-    assert due_posts(datetime(2026, 12, 5, 6, 29, tzinfo=UTC), saturday) == ()
-    assert due_posts(datetime(2026, 12, 5, 6, 30, tzinfo=UTC), saturday) == (True,)
-    assert due_posts(datetime(2026, 12, 5, 10, 30, tzinfo=UTC), date(2026, 12, 6)) == ()
+    friday = date(2026, 12, 11)
+    saturday = date(2026, 12, 12)
+    assert due_posts(datetime(2026, 12, 12, 10, 30, tzinfo=UTC), saturday) == ()
+    assert due_posts(datetime(2026, 12, 11, 6, 29, tzinfo=UTC), friday) == ()
+    assert due_posts(datetime(2026, 12, 11, 6, 30, tzinfo=UTC), friday) == (True,)
+    assert due_posts(datetime(2026, 12, 11, 10, 30, tzinfo=UTC), saturday) == ()
 
 
 def test_countdown_layout_and_custom_emoji_order() -> None:
