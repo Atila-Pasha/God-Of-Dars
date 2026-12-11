@@ -1,23 +1,30 @@
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from app.bot.konkur_countdown import countdown_message
 from app.workers.konkur_countdown import due_posts
 
 
-def test_launch_is_immediate_then_uses_tehran_time() -> None:
-    launch = date(2026, 12, 4)
-    assert due_posts(datetime(2026, 12, 3, 20, 29, tzinfo=UTC), launch) == ()
-    assert due_posts(datetime(2026, 12, 3, 20, 30, tzinfo=UTC), launch) == (
-        True,
-        False,
-    )
-    assert due_posts(datetime(2026, 12, 5, 6, 29, tzinfo=UTC), launch) == ()
-    assert due_posts(datetime(2026, 12, 5, 6, 30, tzinfo=UTC), launch) == (True,)
-    assert due_posts(datetime(2026, 12, 5, 10, 29, tzinfo=UTC), launch) == (True,)
-    assert due_posts(datetime(2026, 12, 5, 10, 30, tzinfo=UTC), launch) == (
-        True,
-        False,
-    )
+def test_saturday_slots_use_tehran_time_and_repeat_after_one_week() -> None:
+    first_post_date = date(2026, 12, 4)
+    channel_time = datetime(2026, 12, 5, 6, 30, tzinfo=UTC)
+    group_time = datetime(2026, 12, 5, 10, 30, tzinfo=UTC)
+    minute = timedelta(minutes=1)
+
+    assert due_posts(channel_time - minute, first_post_date) == ()
+    assert due_posts(channel_time, first_post_date) == (True,)
+    assert due_posts(group_time - minute, first_post_date) == (True,)
+    assert due_posts(group_time, first_post_date) == (True, False)
+    for days in range(1, 7):
+        assert due_posts(group_time + timedelta(days=days), first_post_date) == ()
+    assert due_posts(group_time + timedelta(days=7), first_post_date) == (True, False)
+
+
+def test_first_post_date_does_not_bypass_the_weekly_schedule() -> None:
+    saturday = date(2026, 12, 5)
+    assert due_posts(datetime(2026, 12, 4, 10, 30, tzinfo=UTC), date(2026, 12, 4)) == ()
+    assert due_posts(datetime(2026, 12, 5, 6, 29, tzinfo=UTC), saturday) == ()
+    assert due_posts(datetime(2026, 12, 5, 6, 30, tzinfo=UTC), saturday) == (True,)
+    assert due_posts(datetime(2026, 12, 5, 10, 30, tzinfo=UTC), date(2026, 12, 6)) == ()
 
 
 def test_countdown_layout_and_custom_emoji_order() -> None:
